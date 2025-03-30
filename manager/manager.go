@@ -10,6 +10,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"time"
 
 	"github.com/golang-collections/collections/queue"
 	"github.com/google/uuid"
@@ -58,7 +59,7 @@ func (m *Manager) SelectWorker() string {
 	return m.Workers[newWorker]
 }
 
-func (m *Manager) UpdateTasks() {
+func (m *Manager) updateTasks() {
 	m.Logger.Info("Updating task states")
 
 	for _, worker := range m.Workers {
@@ -68,6 +69,7 @@ func (m *Manager) UpdateTasks() {
 		if err != nil {
 			m.Logger.Error("Error connecting to the %v: %v\n", worker, err)
 		}
+
 		if response.StatusCode != http.StatusOK {
 			m.Logger.Error("Error sending request: %v\n", err)
 		}
@@ -177,5 +179,30 @@ func New(workers []string) *Manager {
 		WorkerTaskMap: workerTaskMap,
 		TaskWorkerMap: taskWorkerMap,
 		Logger:        logger.NewLogger("manager: ", 1),
+	}
+}
+
+func (m *Manager) GetTasks() []*task.Task {
+	tasks := []*task.Task{}
+	for _, t := range m.TaskDb {
+		tasks = append(tasks, t)
+	}
+	return tasks
+}
+
+func (m *Manager) UpdateTasks() {
+	for {
+		m.Logger.Info("[Manager] Updating tasks from %d workers\n", len(m.Workers))
+		m.updateTasks()
+		time.Sleep(15 * time.Second)
+	}
+}
+
+func (m *Manager) ProcessTasks() {
+	for {
+		m.Logger.Info("Processing the tasks in the queue")
+		m.SendWork()
+		m.Logger.Debug("Sleeping for 10 seconds")
+		time.Sleep(10 * time.Second)
 	}
 }

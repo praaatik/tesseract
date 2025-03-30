@@ -85,7 +85,7 @@ func (w *Worker) StopTask(t task.Task) task.DockerResult {
 	return result
 }
 
-func (w *Worker) RunTask() task.DockerResult {
+func (w *Worker) runTask() task.DockerResult {
 	t := w.TaskQueue.Dequeue()
 	if t == nil {
 		w.Logger.Warn("No tasks in the queue")
@@ -136,4 +136,20 @@ func (w *Worker) GetTasks() []*task.Task {
 		existingTasks = append(existingTasks, t)
 	}
 	return existingTasks
+}
+
+// RunTasks checks for work constantly which the workers need to execute
+func (w *Worker) RunTasks() {
+	for {
+		if w.TaskQueue.Len() != 0 {
+			result := w.runTask() // run the task if found
+			if result.Error != nil {
+				w.Logger.Error("Error running task: %v\n", result.Error)
+			}
+		} else {
+			w.Logger.Info("No tasks to process currently.\n")
+		}
+		w.Logger.Info("Sleeping for 10 seconds.")
+		time.Sleep(10 * time.Second)
+	}
 }

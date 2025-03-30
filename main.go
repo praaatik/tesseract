@@ -3,21 +3,27 @@ package main
 import (
 	"flag"
 	"fmt"
-	"os"
-	"strconv"
-	"time"
-
 	"github.com/golang-collections/collections/queue"
 	"github.com/google/uuid"
 	"github.com/praaatik/tesseract/logger"
 	"github.com/praaatik/tesseract/manager"
 	"github.com/praaatik/tesseract/task"
 	"github.com/praaatik/tesseract/worker"
+	"os"
 )
 
 func main() {
-	host := os.Getenv("CUBE_HOST")
-	port, _ := strconv.Atoi(os.Getenv("CUBE_PORT"))
+	//host := os.Getenv("CUBE_HOST")
+	//port, _ := strconv.Atoi(os.Getenv("CUBE_PORT"))
+
+	//workerHost := os.Getenv("CUBE_WORKER_HOST")
+	workerHost := "localhost"
+	//workerPort, _ := strconv.Atoi(os.Getenv("CUBE_WORKER_PORT"))
+	workerPort := 5555
+
+	//managerHost := os.Getenv("CUBE_MANAGER_HOST")
+	managerHost := "localhost"
+	managerPort := 5556
 
 	logLevelStr := flag.String("loglevel", "INFO", "Set logging level (DEBUG, INFO, WARN, ERROR)")
 	flag.Parse()
@@ -37,63 +43,28 @@ func main() {
 		Logger:    logger,
 	}
 
-	api := worker.Api{
-		Address: host,
-		Port:    port,
+	workerApi := worker.Api{
+		Address: workerHost,
+		Port:    workerPort,
 		Worker:  &w,
 		Logger:  logger,
 	}
 
-	go runTasks(&w)
+	go w.RunTasks() // refactor to use the RunTasks from worker.go
 	go w.CollectStats()
-	go api.Start()
+	go workerApi.Start()
 
-	workers := []string{fmt.Sprintf("%s:%d", host, port)}
+	workers := []string{fmt.Sprintf("%s:%d", workerHost, workerPort)}
 	m := manager.New(workers)
-
-	for i := 0; i < 3; i++ {
-		t := task.Task{
-			ID:    uuid.New(),
-			Name:  fmt.Sprintf("test-container-%d", i),
-			State: task.Scheduled,
-			Image: "strm/helloworld-http",
-		}
-		te := task.Event{
-			ID:    uuid.New(),
-			State: task.Running,
-			Task:  t,
-		}
-		m.AddTask(te)
-		m.SendWork()
+	managerApi := manager.Api{
+		Address: managerHost,
+		Port:    managerPort,
+		Manager: m,
+		Logger:  logger,
 	}
 
-	go func() {
-		for {
-			m.Logger.Info("[Manager] Updating tasks from %d workers\n", len(m.Workers))
-			m.UpdateTasks()
-			time.Sleep(15 * time.Second)
-		}
-	}()
+	go m.UpdateTasks()  // refactor to use UpdateTasks from the manager.go file
+	go m.ProcessTasks() // refactor to use ProcessTasks from the manager.go file. Loop endlessly instead of hardcoding
 
-	for {
-		for _, t := range m.TaskDb {
-			m.Logger.Info("[Manager] Task: id: %s, state: %d\n", t.ID, t.State)
-			time.Sleep(15 * time.Second)
-		}
-	}
-}
-
-func runTasks(w *worker.Worker) {
-	for {
-		if w.TaskQueue.Len() != 0 {
-			result := w.RunTask()
-			if result.Error != nil {
-				w.Logger.Error("Error running task: %v\n", result.Error)
-			}
-		} else {
-			w.Logger.Info("No tasks to process currently.\n")
-		}
-		w.Logger.Info("Sleeping for 10 seconds.")
-		time.Sleep(10 * time.Second)
-	}
+	managerApi.Start()
 }

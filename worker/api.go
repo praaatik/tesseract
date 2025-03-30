@@ -20,23 +20,23 @@ type Api struct {
 	Router  *http.ServeMux
 }
 
-func (a *Api) initRouter() {
-	a.Router = http.NewServeMux()
+func (api *Api) initRouter() {
+	api.Router = http.NewServeMux()
 
 	// Task creation
-	a.Router.HandleFunc("POST /tasks", a.StartTaskHandler)
+	api.Router.HandleFunc("POST /tasks", api.StartTaskHandler)
 
 	// Getting new tasks
-	a.Router.HandleFunc("GET /tasks", a.GetTasksHandler)
+	api.Router.HandleFunc("GET /tasks", api.GetTasksHandler)
 
 	// Stopping tasks (deleting)
-	a.Router.HandleFunc("DELETE /tasks/{taskID}", a.StopTaskHandler)
+	api.Router.HandleFunc("DELETE /tasks/{taskID}", api.StopTaskHandler)
 
 	// Get the statistics
-	a.Router.HandleFunc("/stats", a.StatsHandler)
+	api.Router.HandleFunc("/stats", api.StatsHandler)
 }
 
-func (a *Api) Start() {
-	a.initRouter()
-	http.ListenAndServe(fmt.Sprintf("%s:%d", a.Address, a.Port), a.Router)
+func (api *Api) Start() {
+	api.initRouter()
+	http.ListenAndServe(fmt.Sprintf("%s:%d", api.Address, api.Port), api.Router)
 }
